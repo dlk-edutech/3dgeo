@@ -906,11 +906,11 @@
            BÚT VIẾT TAY THÔNG MINH (SMART HANDWRITING PEN) & TRANG VIẾT TAY
            ========================================================================= */
         #handwriting-capture-canvas {
-            position: absolute;
+            position: fixed;
             inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 18;
+            width: 100vw;
+            height: 100vh;
+            z-index: 170;
             pointer-events: none;
             touch-action: none;
             display: none;
@@ -921,35 +921,83 @@
             cursor: crosshair;
         }
         #handwriting-fly-canvas {
-            position: absolute;
+            position: fixed;
             inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 30;
+            width: 100vw;
+            height: 100vh;
+            z-index: 175;
             pointer-events: none;
         }
+        #hw-stop-pen-floating-btn {
+            position: fixed;
+            top: 10px;
+            right: 12px;
+            z-index: 185;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            height: 30px;
+            padding: 0 11px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.92);
+            color: #ffffff;
+            border: 1px solid rgba(248, 113, 113, 0.65);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            pointer-events: auto;
+            backdrop-filter: blur(8px);
+            transition: background 0.14s, border-color 0.14s, transform 0.12s;
+            user-select: none;
+        }
+        #hw-stop-pen-floating-btn.visible {
+            display: inline-flex;
+        }
+        #hw-stop-pen-floating-btn:hover {
+            background: #dc2626;
+            border-color: #fca5a5;
+            transform: translateY(-0.5px);
+        }
+        #hw-stop-pen-floating-btn svg {
+            width: 13px;
+            height: 13px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2.2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
         #handwriting-live-pill {
-            position: absolute;
+            position: fixed;
             left: 50%;
-            bottom: 36px;
+            bottom: 24px;
             transform: translateX(-50%);
-            z-index: 29;
+            z-index: 176;
             display: none;
             align-items: center;
             gap: 10px;
             padding: 7px 12px;
             border-radius: 10px;
-            background: rgba(15, 23, 42, 0.92);
+            background: rgba(15, 23, 42, 0.90);
             color: #f8fafc;
             border: 1px solid rgba(148, 163, 184, 0.35);
-            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.26);
             font-size: 12px;
             font-weight: 600;
-            pointer-events: auto;
+            pointer-events: none;
             backdrop-filter: blur(8px);
         }
         #handwriting-live-pill.visible {
             display: inline-flex;
+        }
+        body.hw-pen-active #handwriting-live-pill .hw-live-commit-btn,
+        body.hw-pen-active #handwriting-live-pill .hw-live-cancel-btn {
+            display: none !important;
+        }
+        body.hw-pen-active #hw-corner-tools-btn {
+            display: none !important;
         }
         .hw-live-dot {
             width: 8px;
@@ -2344,15 +2392,6 @@
         <div id="labels-container"></div>
         <div id="bg-images-controls-layer" data-testid="bg-images-controls-layer"></div>
         <div id="floating-textboxes-layer" data-testid="floating-textboxes-layer"></div>
-        <canvas id="handwriting-capture-canvas" data-testid="handwriting-capture-canvas" aria-label="Vùng viết tay tự do trên màn hình"></canvas>
-        <canvas id="handwriting-fly-canvas" aria-hidden="true"></canvas>
-        <div id="handwriting-live-pill" data-testid="handwriting-live-pill" role="status" aria-live="polite">
-            <span class="hw-live-dot"></span>
-            <span id="hw-live-pill-text">Đang nhận nét viết...</span>
-            <div class="hw-live-progress-wrap"><div class="hw-live-progress-bar" id="hw-live-progress-bar"></div></div>
-            <button type="button" class="hw-live-commit-btn" id="hw-live-commit-btn" onclick="commitPendingHandwritingNow()">↵ Đưa vào dòng</button>
-            <button type="button" class="hw-live-cancel-btn" id="hw-live-cancel-btn" onclick="discardPendingHandwriting()" aria-label="Hủy nét đang viết">Hủy</button>
-        </div>
         <section id="handwriting-page-panel" data-testid="handwriting-page-panel" aria-label="Trang viết tay">
             <div class="hw-panel-header" id="hw-panel-drag-handle">
                 <div class="hw-panel-title-group">
@@ -2378,9 +2417,9 @@
                         <button type="button" class="hw-swatch" data-hw-color="#7e22ce" style="background:#7e22ce" onclick="setHandwritingInkColor('#7e22ce')" aria-label="Mực tím" title="Mực tím"></button>
                     </div>
                     <div class="hw-seg-group" role="group" aria-label="Độ dày nét bút">
-                        <button type="button" class="hw-seg-btn" data-hw-width="2.8" onclick="setHandwritingBaseWidth(2.8)" id="hw-width-thin">Mảnh</button>
+                        <button type="button" class="hw-seg-btn" data-hw-width="2.4" onclick="setHandwritingBaseWidth(2.4)" id="hw-width-thin">Mảnh</button>
                         <button type="button" class="hw-seg-btn active" data-hw-width="4.2" onclick="setHandwritingBaseWidth(4.2)" id="hw-width-med">Vừa</button>
-                        <button type="button" class="hw-seg-btn" data-hw-width="5.8" onclick="setHandwritingBaseWidth(5.8)" id="hw-width-bold">Đậm</button>
+                        <button type="button" class="hw-seg-btn" data-hw-width="6.4" onclick="setHandwritingBaseWidth(6.4)" id="hw-width-bold">Đậm</button>
                     </div>
                     <button type="button" class="hw-smart-toggle active" id="hw-smart-calligraphy-btn" onclick="toggleHandwritingSmartThickThin()" aria-pressed="true" title="Tự động nhận dạng nét đậm (kéo xuống/nhấn) và nét thanh (đưa lên/nhanh)">✦ Đậm nhạt</button>
                 </div>
@@ -2396,7 +2435,7 @@
                     </div>
                     <div class="hw-action-group">
                         <button type="button" class="hw-mini-btn" id="hw-space-btn" onclick="insertHandwritingSpace()" title="Thêm khoảng trắng (Phím Space)">Cách</button>
-                        <button type="button" class="hw-mini-btn" id="hw-newline-btn" onclick="insertHandwritingLineBreak()" title="Xuống dòng mới (Phím Enter)">↵ Dòng</button>
+                        <button type="button" class="hw-mini-btn" id="hw-newline-btn" onclick="insertHandwritingLineBreak()" title="Xuống dòng mới (Phím Enter hoặc viết \\)">↵ Dòng</button>
                         <button type="button" class="hw-mini-btn" id="hw-backspace-btn" onclick="deleteLastHandwritingWord()" title="Xóa từ vừa viết (Phím Backspace)">⌫ Xóa từ</button>
                         <button type="button" class="hw-mini-btn danger" id="hw-clear-btn" onclick="clearHandwritingPage()" title="Xóa toàn bộ trang viết tay">Xóa trang</button>
                     </div>
@@ -2409,12 +2448,26 @@
                 </button>
                 <div class="hw-paper-scroll" id="hw-paper-scroll">
                     <canvas id="handwriting-page-canvas" data-testid="handwriting-page-canvas"></canvas>
-                    <div class="hw-paper-hint" id="hw-paper-hint">Viết tay tự do lên bất kỳ vị trí nào trên màn hình — khi dừng tay, cụm từ sẽ tự động thu cỡ đồng bộ và đưa về đúng dòng hiện hành.</div>
+                    <div class="hw-paper-hint" id="hw-paper-hint">Viết tay tự do lên bất kỳ vị trí nào trên màn hình — dừng tay để tự đưa về dòng hiện hành, viết \\ để xuống dòng.</div>
                 </div>
             </div>
             <div class="hw-resize-handle" id="hw-resize-handle" title="Kéo để thay đổi kích thước trang viết"></div>
         </section>
         <div class="snap-badge" id="snap-badge"></div>
+    </div>
+
+    <canvas id="handwriting-capture-canvas" data-testid="handwriting-capture-canvas" aria-label="Vùng viết tay tự do toàn màn hình"></canvas>
+    <canvas id="handwriting-fly-canvas" aria-hidden="true"></canvas>
+    <button type="button" id="hw-stop-pen-floating-btn" data-testid="hw-stop-pen-floating-btn" onclick="stopHandwritingPenMode()" aria-label="Dừng chế độ viết tay" title="Dừng chế độ viết tay (Esc)">
+        <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        <span id="hw-stop-pen-floating-label">Dừng viết</span>
+    </button>
+    <div id="handwriting-live-pill" data-testid="handwriting-live-pill" role="status" aria-live="polite">
+        <span class="hw-live-dot"></span>
+        <span id="hw-live-pill-text">Đang nhận nét viết...</span>
+        <div class="hw-live-progress-wrap"><div class="hw-live-progress-bar" id="hw-live-progress-bar"></div></div>
+        <button type="button" class="hw-live-commit-btn" id="hw-live-commit-btn" onclick="commitPendingHandwritingNow()">↵ Đưa vào dòng</button>
+        <button type="button" class="hw-live-cancel-btn" id="hw-live-cancel-btn" onclick="discardPendingHandwriting()" aria-label="Hủy nét đang viết">Hủy</button>
     </div>
 
     <!-- Hộp thoại nhập tham số Toán học -->
@@ -3015,13 +3068,13 @@
             'handwriting-pen': {
                 vi: {
                     name: 'Bút viết tay thông minh (Tự đưa về dòng)',
-                    tip: '<b>Bút viết tay thông minh:</b> Viết 1 từ/cụm từ ở bất kỳ đâu trên màn hình; khi dừng tự thu cỡ đồng bộ về dòng hiện hành với nét đậm nhạt thông minh',
-                    guide: 'Bút viết tay thông minh: <b>Viết tay tự do ở bất kỳ đâu trên màn hình</b> — dừng tay để tự động thu cỡ đồng bộ về dòng hiện hành (Nhấn <b>Enter</b> để đưa vào dòng/xuống dòng, <b>Backspace</b> để xóa từ, <b>Esc</b> để tắt bút)'
+                    tip: '<b>Bút viết tay thông minh:</b> Viết tự do trên toàn màn hình; dừng tay tự đưa về dòng hiện hành, viết <b>\\\\</b> để xuống dòng',
+                    guide: 'Bút viết tay thông minh: <b>Viết tự do trên toàn bộ màn hình</b> — dừng tay để tự đưa về dòng, viết <b>\\\\</b> để xuống dòng, bấm <b>Dừng viết</b> ở góc trên phải (hoặc <b>Esc</b>) để thoát'
                 },
                 en: {
                     name: 'Smart Handwriting Pen (Auto-Flow to Line)',
-                    tip: '<b>Smart Handwriting Pen:</b> Handwrite words anywhere on screen; pausing auto-scales and flows them into the current notebook line with smart thick/thin calligraphy',
-                    guide: 'Smart Handwriting Pen: <b>Write anywhere on screen</b> — pause to automatically scale & flow into the current line (<b>Enter</b> to commit/new line, <b>Backspace</b> to undo word, <b>Esc</b> to exit)'
+                    tip: '<b>Smart Handwriting Pen:</b> Handwrite anywhere across the full screen; pause to flow into the current line, write <b>\\\\</b> for a new line',
+                    guide: 'Smart Handwriting Pen: <b>Write anywhere on the full screen</b> — pause to flow into the line, write <b>\\\\</b> for a new line, click <b>Stop Pen</b> (or <b>Esc</b>) to exit'
                 }
             },
             'point2d': {
@@ -26640,6 +26693,89 @@
             return { baselineY: detectedBaselineY, hasDescenderOrUnderDot };
         }
 
+        function detectHandwritingNewlineGesture(strokes) {
+            if (!strokes || strokes.length !== 2) return false;
+
+            const analyzeSlash = (st) => {
+                const pts = st.points;
+                if (!pts || pts.length < 2) return null;
+
+                const first = pts[0];
+                const last = pts[pts.length - 1];
+                const chord = Math.hypot(last.x - first.x, last.y - first.y);
+                if (chord < 18) return null;
+
+                let arcLen = 0;
+                for (let i = 1; i < pts.length; i++) {
+                    arcLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+                }
+                if (arcLen < 1e-3 || chord / arcLen < 0.85) return null;
+
+                const ux = (last.x - first.x) / chord;
+                const uy = (last.y - first.y) / chord;
+                let maxPerp = 0;
+                for (let i = 1; i < pts.length - 1; i++) {
+                    const vx = pts[i].x - first.x;
+                    const vy = pts[i].y - first.y;
+                    const perp = Math.abs(vx * uy - vy * ux);
+                    if (perp > maxPerp) maxPerp = perp;
+                }
+                if (maxPerp > chord * 0.20) return null;
+
+                const topPt = first.y <= last.y ? first : last;
+                const botPt = first.y <= last.y ? last : first;
+                const dx = botPt.x - topPt.x;
+                const dy = botPt.y - topPt.y;
+                if (dx <= 0 || dy <= 0) return null;
+
+                const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+                if (angleDeg < 22 || angleDeg > 76) return null;
+
+                return {
+                    topX: topPt.x, topY: topPt.y,
+                    botX: botPt.x, botY: botPt.y,
+                    cx: (topPt.x + botPt.x) * 0.5,
+                    cy: (topPt.y + botPt.y) * 0.5,
+                    dx, dy, chord, angleDeg
+                };
+            };
+
+            const m0 = analyzeSlash(strokes[0]);
+            const m1 = analyzeSlash(strokes[1]);
+            if (!m0 || !m1) return false;
+
+            if (Math.abs(m0.angleDeg - m1.angleDeg) > 24) return false;
+            const minChord = Math.min(m0.chord, m1.chord);
+            const maxChord = Math.max(m0.chord, m1.chord);
+            if (minChord / maxChord < 0.45) return false;
+
+            const avgChord = (m0.chord + m1.chord) * 0.5;
+            const avgDy = (m0.dy + m1.dy) * 0.5;
+            const left = m0.cx <= m1.cx ? m0 : m1;
+            const right = m0.cx <= m1.cx ? m1 : m0;
+
+            const centerDx = right.cx - left.cx;
+            const centerDy = Math.abs(right.cy - left.cy);
+            if (centerDx < Math.max(8, avgChord * 0.14) || centerDx > avgChord * 2.2) return false;
+            if (centerDy > avgDy * 0.65) return false;
+
+            const avgAngleRad = (((m0.angleDeg + m1.angleDeg) * 0.5) * Math.PI) / 180;
+            const nx = -Math.sin(avgAngleRad);
+            const ny = Math.cos(avgAngleRad);
+            const perpGap = Math.abs((right.cx - left.cx) * nx + (right.cy - left.cy) * ny);
+            if (perpGap < Math.max(7, avgChord * 0.13)) return false;
+
+            const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) > (by - ay) * (cx - ax);
+            const intersects =
+                ccw(left.topX, left.topY, right.topX, right.topY, right.botX, right.botY) !==
+                    ccw(left.botX, left.botY, right.topX, right.topY, right.botX, right.botY) &&
+                ccw(left.topX, left.topY, left.botX, left.botY, right.topX, right.topY) !==
+                    ccw(left.topX, left.topY, left.botX, left.botY, right.botX, right.botY);
+            if (intersects) return false;
+
+            return true;
+        }
+
         function normalizeHandwritingClusterToWord(strokes, lineHeight, id) {
             const bounds = computeStrokesBoundingBox(strokes);
             if (!bounds) return null;
@@ -26681,19 +26817,27 @@
                 verticalAlign = 'baseline';
             }
 
-            const minInkWidth = Math.max(0.7, safeLineH * 0.018);
-            const maxInkWidth = Math.max(4.0, safeLineH * 0.125);
+            const minInkWidth = Math.max(0.55, safeLineH * 0.014);
+            const maxInkWidth = Math.max(6.8, safeLineH * 0.175);
 
-            let totalRawW = 0, totalPts = 0;
+            let totalRawW = 0, totalPts = 0, totalBaseW = 0, baseWCount = 0;
             for (const st of strokes) {
+                if (typeof st.baseWidth === 'number' && Number.isFinite(st.baseWidth) && st.baseWidth > 0) {
+                    totalBaseW += st.baseWidth;
+                    baseWCount++;
+                }
                 for (const pt of st.points) {
-                    totalRawW += pt.width || st.baseWidth || 3;
+                    totalRawW += pt.width || st.baseWidth || 4.2;
                     totalPts++;
                 }
             }
-            const avgRawW = totalPts > 0 ? totalRawW / totalPts : 3.5;
-            const targetMeanW = hwClamp(safeLineH * 0.058, 1.6, 4.2);
-            const widthScale = avgRawW > 1e-3 ? hwClamp(targetMeanW / avgRawW, scale * 0.85, Math.max(scale * 1.4, targetMeanW / avgRawW)) : scale;
+            const avgRawW = totalPts > 0 ? totalRawW / totalPts : 4.2;
+            const avgBaseW = baseWCount > 0 ? totalBaseW / baseWCount : avgRawW;
+            const refBaseW = 4.2;
+            const weightRatio = hwClamp(avgBaseW / refBaseW, 0.45, 2.0);
+            const weightFactor = hwClamp(Math.pow(weightRatio, 1.35), 0.42, 2.2);
+            const targetMeanW = hwClamp(safeLineH * 0.058 * weightFactor, minInkWidth * 1.3, maxInkWidth * 0.82);
+            const widthScale = avgRawW > 1e-3 ? targetMeanW / avgRawW : scale;
 
             const normalizedStrokes = strokes.map(st => ({
                 color: st.color,
@@ -26853,15 +26997,14 @@
         }
 
         function resizeHandwritingOverlayCanvases() {
-            const ws = document.getElementById('workspace');
-            if (!ws) return;
-            const rect = ws.getBoundingClientRect();
+            const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+            const vh = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             ['handwriting-capture-canvas', 'handwriting-fly-canvas'].forEach(id => {
                 const cv = document.getElementById(id);
                 if (!cv) return;
-                const w = Math.max(1, Math.round(rect.width * dpr));
-                const h = Math.max(1, Math.round(rect.height * dpr));
+                const w = Math.max(1, Math.round(vw * dpr));
+                const h = Math.max(1, Math.round(vh * dpr));
                 if (cv.width !== w || cv.height !== h) {
                     cv.width = w;
                     cv.height = h;
@@ -26922,20 +27065,36 @@
             }
         }
 
-        function updateHandwritingLivePill(visible, progressFraction = 0) {
+        function updateHandwritingLivePill(visible, progressFraction = 0, customText = null) {
             const pill = document.getElementById('handwriting-live-pill');
             const bar = document.getElementById('hw-live-progress-bar');
             const txt = document.getElementById('hw-live-pill-text');
             if (!pill) return;
+            if (hwRuntime.gestureFeedbackTimerId && visible) {
+                clearTimeout(hwRuntime.gestureFeedbackTimerId);
+                hwRuntime.gestureFeedbackTimerId = null;
+            }
             pill.classList.toggle('visible', Boolean(visible));
             if (bar) bar.style.width = `${Math.round(hwClamp(progressFraction, 0, 1) * 100)}%`;
             if (txt) {
-                if (hwRuntime.isDrawing) {
+                if (customText) {
+                    txt.textContent = customText;
+                } else if (hwRuntime.isDrawing) {
                     txt.textContent = t('Đang viết... (dừng tay sẽ tự đưa về dòng)', 'Writing... (pause to auto-flow to line)');
                 } else {
                     txt.textContent = t('Đang chờ nét tiếp theo...', 'Waiting for next stroke...');
                 }
             }
+        }
+
+        function showHandwritingGestureFeedback(msg) {
+            updateHandwritingLivePill(true, 1, msg);
+            hwRuntime.gestureFeedbackTimerId = setTimeout(() => {
+                hwRuntime.gestureFeedbackTimerId = null;
+                if (!hwRuntime.isDrawing && hwRuntime.pendingStrokes.length === 0) {
+                    updateHandwritingLivePill(false, 0);
+                }
+            }, 800);
         }
 
         function cancelHandwritingPauseTimer() {
@@ -27136,10 +27295,9 @@
                 hwRuntime.flyAnimRafId = null;
             }
 
-            const wsRect = ws.getBoundingClientRect();
             const pageRect = pageCv.getBoundingClientRect();
-            const dstX = (pageRect.left - wsRect.left) + placedEntry.x;
-            const dstY = (pageRect.top - wsRect.top) + placedEntry.y;
+            const dstX = pageRect.left + placedEntry.x;
+            const dstY = pageRect.top + placedEntry.y;
 
             const srcX = sourceBounds.minX;
             const srcY = sourceBounds.minY;
@@ -27231,6 +27389,28 @@
             hwRuntime.pendingStrokes = [];
             updateHandwritingLivePill(false, 0);
             renderLiveHandwritingCapture();
+
+            // Recognize handwritten "\\" gesture as an explicit line break!
+            if (detectHandwritingNewlineGesture(cluster)) {
+                saveHistory();
+                hw.visible = true;
+                hw.words.push({
+                    id: 'hw_br_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    strokes: [],
+                    normWidth: 0,
+                    normHeight: 0,
+                    refLineHeight: hw.lineHeight || 44,
+                    verticalAlign: 'baseline',
+                    isLineBreak: true
+                });
+                const panel = document.getElementById('handwriting-page-panel');
+                if (panel) panel.classList.add('open');
+                renderHandwritingPage();
+                scrollHandwritingActiveLineIntoView();
+                showHandwritingGestureFeedback(t('↵ Đã xuống dòng (\\\\)', '↵ New line (\\\\)'));
+                scheduleAutoSaveState();
+                return true;
+            }
 
             const normalized = normalizeHandwritingClusterToWord(cluster, hw.lineHeight || 44);
             if (!normalized) return false;
@@ -27362,10 +27542,16 @@
             scheduleAutoSaveState();
         }
 
-        function toggleHandwritingPenMode() {
+        function stopHandwritingPenMode() {
             if (currentTool === 'handwriting-pen') {
                 commitPendingHandwritingNow();
                 selectTool('view');
+            }
+        }
+
+        function toggleHandwritingPenMode() {
+            if (currentTool === 'handwriting-pen') {
+                stopHandwritingPenMode();
             } else {
                 selectTool('handwriting-pen');
             }
@@ -27421,7 +27607,7 @@
             });
             document.querySelectorAll('[data-hw-width]').forEach(btn => {
                 const bw = parseFloat(btn.getAttribute('data-hw-width'));
-                btn.classList.toggle('active', Math.abs(bw - hw.baseWidth) < 0.45);
+                btn.classList.toggle('active', Math.abs(bw - hw.baseWidth) < 0.75);
             });
             const smartBtn = document.getElementById('hw-smart-calligraphy-btn');
             if (smartBtn) {
@@ -27465,11 +27651,17 @@
             setTxt('hw-clear-btn', 'Xóa trang', 'Clear');
             setTxt('hw-live-commit-btn', '↵ Đưa vào dòng', '↵ Flow Now');
             setTxt('hw-live-cancel-btn', 'Hủy', 'Cancel');
+            setTxt('hw-stop-pen-floating-label', 'Dừng viết', 'Stop Pen');
             setTxt(
                 'hw-paper-hint',
-                'Viết tay tự do lên bất kỳ vị trí nào trên màn hình — khi dừng tay, cụm từ sẽ tự động thu cỡ đồng bộ và đưa về đúng dòng hiện hành.',
-                'Handwrite freely anywhere on screen — when you pause, your phrase automatically scales and flows into the active line.'
+                'Viết tay tự do lên bất kỳ vị trí nào trên màn hình — dừng tay để tự đưa về dòng hiện hành, viết \\\\ để xuống dòng.',
+                'Handwrite freely anywhere on the full screen — pause to flow into the active line, write \\\\ for a new line.'
             );
+            const stopFloatBtn = document.getElementById('hw-stop-pen-floating-btn');
+            if (stopFloatBtn) {
+                stopFloatBtn.title = t('Dừng chế độ viết tay (Esc)', 'Stop handwriting mode (Esc)');
+                stopFloatBtn.setAttribute('aria-label', t('Dừng chế độ viết tay', 'Stop handwriting mode'));
+            }
             const cornerBtn = document.getElementById('hw-corner-tools-btn');
             if (cornerBtn) {
                 cornerBtn.title = t('Hiện / Ẩn công cụ trang viết', 'Show / Hide writing page tools');
@@ -27485,10 +27677,15 @@
             const modeTag = document.getElementById('hw-mode-tag');
             const togglePenBtn = document.getElementById('hw-toggle-pen-btn');
             const cornerBtn = document.getElementById('hw-corner-tools-btn');
+            const stopFloatBtn = document.getElementById('hw-stop-pen-floating-btn');
             const hw = ensureHandwritingPageState();
 
+            document.body.classList.toggle('hw-pen-active', isPen);
             if (captureCv) {
                 captureCv.classList.toggle('active', isPen);
+            }
+            if (stopFloatBtn) {
+                stopFloatBtn.classList.toggle('visible', isPen);
             }
             if (panel) {
                 const shouldOpen = isPen || hw.visible;
