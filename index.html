@@ -1295,16 +1295,43 @@
         }
         .hw-mini-btn:hover { background: #e2e8f0; color: #0f172a; }
         .hw-mini-btn.danger:hover { background: #fee2e2; border-color: #fca5a5; color: #dc2626; }
-        .hw-pause-select {
+        .hw-pause-slider-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
             border: 1px solid #cbd5e1;
             background: #f8fafc;
             color: #334155;
+            padding: 2px 7px;
+            border-radius: 6px;
+            height: 24px;
+        }
+        .hw-pause-slider-icon {
+            width: 12px;
+            height: 12px;
+            stroke: #64748b;
+            fill: none;
+            stroke-width: 2.1;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+        .hw-pause-slider {
+            width: 78px;
+            height: 4px;
+            margin: 0;
+            accent-color: #2563eb;
+            cursor: pointer;
+            touch-action: pan-x;
+        }
+        .hw-pause-value {
             font-size: 11px;
             font-weight: 700;
-            padding: 2.5px 5px;
-            border-radius: 6px;
-            cursor: pointer;
-            outline: none;
+            color: #1e293b;
+            min-width: 28px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
 
         .hw-paper-wrap {
@@ -2436,11 +2463,11 @@
                     <div class="hw-action-group">
                         <button type="button" class="hw-mini-btn" id="hw-lh-dec-btn" onclick="adjustHandwritingLineHeight(-4)" title="Thu nhỏ chiều cao dòng viết">A−</button>
                         <button type="button" class="hw-mini-btn" id="hw-lh-inc-btn" onclick="adjustHandwritingLineHeight(4)" title="Tăng chiều cao dòng viết">A+</button>
-                        <select class="hw-pause-select" id="hw-pause-select" onchange="setHandwritingPauseMs(this.value)" aria-label="Thời gian dừng tự đưa vào dòng" title="Thời gian dừng tay để tự đưa cụm từ vào dòng">
-                            <option value="600">0.6s</option>
-                            <option value="900" selected>0.9s</option>
-                            <option value="1400">1.4s</option>
-                        </select>
+                        <label class="hw-pause-slider-wrap" id="hw-pause-slider-wrap" title="Thời gian dừng tay để tự đưa cụm từ vào dòng (0,2s – 1,4s, bước 0,2s)">
+                            <svg class="hw-pause-slider-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                            <input type="range" class="hw-pause-slider" id="hw-pause-slider" data-testid="hw-pause-slider" min="200" max="1400" step="200" value="800" oninput="setHandwritingPauseMs(this.value)" onchange="setHandwritingPauseMs(this.value)" aria-label="Thời gian dừng tự đưa vào dòng (0,2s đến 1,4s)">
+                            <span class="hw-pause-value" id="hw-pause-value">0,8s</span>
+                        </label>
                     </div>
                     <div class="hw-action-group">
                         <button type="button" class="hw-mini-btn" id="hw-space-btn" onclick="insertHandwritingSpace()" title="Thêm khoảng trắng (Phím Space)">Cách</button>
@@ -6196,6 +6223,20 @@
             return normalized;
         }
 
+        function normalizeHandwritingPauseMs(value) {
+            const num = typeof value === 'string' ? parseFloat(value) : (typeof value === 'number' ? value : NaN);
+            if (!Number.isFinite(num)) return 800;
+            const clamped = Math.max(200, Math.min(1400, num));
+            const snapped = Math.round(clamped / 200) * 200;
+            return Math.max(200, Math.min(1400, snapped));
+        }
+
+        function formatHandwritingPauseSeconds(ms) {
+            const normalized = normalizeHandwritingPauseMs(ms);
+            const text = (normalized / 1000).toFixed(1);
+            return (currentLang === 'en' ? text : text.replace('.', ',')) + 's';
+        }
+
         function createDefaultHandwritingPageState() {
             return {
                 words: [],
@@ -6204,7 +6245,7 @@
                 inkColor: '#1d4ed8',
                 baseWidth: 4.2,
                 smartThickThin: true,
-                pauseMs: 900
+                pauseMs: 800
             };
         }
 
@@ -6218,7 +6259,7 @@
                 inkColor: (typeof raw.inkColor === 'string' && raw.inkColor.trim()) ? raw.inkColor : def.inkColor,
                 baseWidth: (typeof raw.baseWidth === 'number' && Number.isFinite(raw.baseWidth)) ? Math.max(2, Math.min(8, raw.baseWidth)) : def.baseWidth,
                 smartThickThin: raw.smartThickThin !== false,
-                pauseMs: (typeof raw.pauseMs === 'number' && Number.isFinite(raw.pauseMs)) ? Math.max(350, Math.min(2500, raw.pauseMs)) : def.pauseMs
+                pauseMs: normalizeHandwritingPauseMs(raw.pauseMs)
             };
         }
 
@@ -25779,7 +25820,7 @@
             pendingStrokes: [],
             pauseTimerId: null,
             pauseStartAt: 0,
-            pauseDurationMs: 900,
+            pauseDurationMs: 800,
             pauseProgressRafId: null,
             flyAnimRafId: null,
             flyingWordId: null,
@@ -27188,7 +27229,7 @@
         function startHandwritingPauseTimer() {
             cancelHandwritingPauseTimer();
             const hw = ensureHandwritingPageState();
-            const delay = hwClamp(hw.pauseMs || 900, 350, 2500);
+            const delay = normalizeHandwritingPauseMs(hw.pauseMs);
             hwRuntime.pauseStartAt = performance.now();
             hwRuntime.pauseDurationMs = delay;
 
@@ -27618,10 +27659,8 @@
 
         function setHandwritingPauseMs(val) {
             const hw = ensureHandwritingPageState();
-            const parsed = parseInt(val, 10);
-            if (!isNaN(parsed)) {
-                hw.pauseMs = hwClamp(parsed, 350, 2500);
-            }
+            hw.pauseMs = normalizeHandwritingPauseMs(val);
+            syncHandwritingControlsUI();
             scheduleAutoSaveState();
         }
 
@@ -27697,12 +27736,14 @@
                 smartBtn.classList.toggle('active', hw.smartThickThin !== false);
                 smartBtn.setAttribute('aria-pressed', hw.smartThickThin !== false ? 'true' : 'false');
             }
-            const pauseSel = document.getElementById('hw-pause-select');
-            if (pauseSel) {
-                const targetVal = String(hw.pauseMs || 900);
-                if (Array.from(pauseSel.options).some(o => o.value === targetVal)) {
-                    pauseSel.value = targetVal;
-                }
+            const pauseSlider = document.getElementById('hw-pause-slider');
+            const pauseValEl = document.getElementById('hw-pause-value');
+            const normPause = normalizeHandwritingPauseMs(hw.pauseMs);
+            if (pauseSlider) {
+                pauseSlider.value = String(normPause);
+            }
+            if (pauseValEl) {
+                pauseValEl.textContent = formatHandwritingPauseSeconds(normPause);
             }
         }
 
@@ -27749,6 +27790,20 @@
             if (cornerBtn) {
                 cornerBtn.title = t('Hiện / Ẩn công cụ trang viết', 'Show / Hide writing page tools');
                 cornerBtn.setAttribute('aria-label', t('Ẩn / Hiện công cụ trang viết tay', 'Toggle handwriting page tools'));
+            }
+            const pauseWrap = document.getElementById('hw-pause-slider-wrap');
+            if (pauseWrap) {
+                pauseWrap.title = t(
+                    'Thời gian dừng tay để tự đưa cụm từ vào dòng (0,2s – 1,4s, bước 0,2s)',
+                    'Pause delay before auto-flowing phrase to line (0.2s – 1.4s, step 0.2s)'
+                );
+            }
+            const pauseSlider = document.getElementById('hw-pause-slider');
+            if (pauseSlider) {
+                pauseSlider.setAttribute(
+                    'aria-label',
+                    t('Thời gian dừng tự đưa vào dòng (0,2s đến 1,4s)', 'Auto-flow pause delay (0.2s to 1.4s)')
+                );
             }
             syncHandwritingModeUI();
         }
