@@ -907,12 +907,18 @@
            ========================================================================= */
         #handwriting-capture-canvas {
             position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
             z-index: 170;
             pointer-events: none;
             touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
             display: none;
         }
         #handwriting-capture-canvas.active {
@@ -922,9 +928,12 @@
         }
         #handwriting-fly-canvas {
             position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
             z-index: 175;
             pointer-events: none;
         }
@@ -26996,19 +27005,86 @@
             ctx.restore();
         }
 
+        function computeOverlayCanvasMetrics(rect, devicePixelRatio = 1, fallbackWidth = 1, fallbackHeight = 1) {
+            const hasRect = Boolean(rect && Number.isFinite(rect.width) && Number.isFinite(rect.height) && rect.width > 1 && rect.height > 1);
+            const cssWidth = hasRect ? rect.width : Math.max(1, Number.isFinite(fallbackWidth) ? fallbackWidth : 1);
+            const cssHeight = hasRect ? rect.height : Math.max(1, Number.isFinite(fallbackHeight) ? fallbackHeight : 1);
+            const left = hasRect && Number.isFinite(rect.left) ? rect.left : 0;
+            const top = hasRect && Number.isFinite(rect.top) ? rect.top : 0;
+            const dpr = hwClamp(Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1, 1, 2);
+            const backingWidth = Math.max(1, Math.round(cssWidth * dpr));
+            const backingHeight = Math.max(1, Math.round(cssHeight * dpr));
+            return {
+                left,
+                top,
+                cssWidth,
+                cssHeight,
+                backingWidth,
+                backingHeight,
+                scaleX: backingWidth / cssWidth,
+                scaleY: backingHeight / cssHeight
+            };
+        }
+
+        function extractSafePointerSamples(primaryEvent, coalescedEvents, rect, prevLocalPoint = null) {
+            const left = Number.isFinite(rect.left) ? rect.left : 0;
+            const top = Number.isFinite(rect.top) ? rect.top : 0;
+            const toLocal = (ev) => ({
+                x: ev.clientX - left,
+                y: ev.clientY - top,
+                t: typeof ev.timeStamp === 'number' && Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now(),
+                pressure: typeof ev.pressure === 'number' && Number.isFinite(ev.pressure) ? ev.pressure : 0.5,
+                pointerType: ev.pointerType || 'mouse'
+            });
+            if (!Number.isFinite(primaryEvent.clientX) || !Number.isFinite(primaryEvent.clientY)) return [];
+            const primaryLocal = toLocal(primaryEvent);
+            if (!coalescedEvents || coalescedEvents.length === 0) return [primaryLocal];
+            const lastCe = coalescedEvents[coalescedEvents.length - 1];
+            if (
+                !lastCe ||
+                !Number.isFinite(lastCe.clientX) ||
+                !Number.isFinite(lastCe.clientY) ||
+                Math.hypot(lastCe.clientX - primaryEvent.clientX, lastCe.clientY - primaryEvent.clientY) > 4
+            ) {
+                return [primaryLocal];
+            }
+            const refDist = prevLocalPoint
+                ? Math.hypot(primaryLocal.x - prevLocalPoint.x, primaryLocal.y - prevLocalPoint.y)
+                : 0;
+            const maxAllowedDeviation = Math.max(36, refDist * 1.75 + 24);
+            const out = [];
+            for (const ce of coalescedEvents) {
+                if (!ce || !Number.isFinite(ce.clientX) || !Number.isFinite(ce.clientY)) return [primaryLocal];
+                const local = toLocal(ce);
+                const distToPrimary = Math.hypot(local.x - primaryLocal.x, local.y - primaryLocal.y);
+                const distToPrev = prevLocalPoint
+                    ? Math.hypot(local.x - prevLocalPoint.x, local.y - prevLocalPoint.y)
+                    : distToPrimary;
+                if (distToPrimary > maxAllowedDeviation && distToPrev > maxAllowedDeviation) {
+                    return [primaryLocal];
+                }
+                out.push(local);
+            }
+            return out.length > 0 ? out : [primaryLocal];
+        }
+
+        function syncHandwritingOverlayCanvasSize(cv) {
+            if (!cv) return null;
+            const rect = cv.getBoundingClientRect();
+            const fallbackW = window.innerWidth || document.documentElement.clientWidth || 1;
+            const fallbackH = window.innerHeight || document.documentElement.clientHeight || 1;
+            const metrics = computeOverlayCanvasMetrics(rect, window.devicePixelRatio || 1, fallbackW, fallbackH);
+            if (cv.width !== metrics.backingWidth || cv.height !== metrics.backingHeight) {
+                cv.width = metrics.backingWidth;
+                cv.height = metrics.backingHeight;
+            }
+            return metrics;
+        }
+
         function resizeHandwritingOverlayCanvases() {
-            const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
-            const vh = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
             ['handwriting-capture-canvas', 'handwriting-fly-canvas'].forEach(id => {
                 const cv = document.getElementById(id);
-                if (!cv) return;
-                const w = Math.max(1, Math.round(vw * dpr));
-                const h = Math.max(1, Math.round(vh * dpr));
-                if (cv.width !== w || cv.height !== h) {
-                    cv.width = w;
-                    cv.height = h;
-                }
+                if (cv) syncHandwritingOverlayCanvasSize(cv);
             });
             renderLiveHandwritingCapture();
             renderHandwritingPage();
@@ -27019,9 +27095,10 @@
             if (!cv) return;
             const ctx = cv.getContext('2d');
             if (!ctx) return;
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, cv.width / dpr, cv.height / dpr);
+            const m = syncHandwritingOverlayCanvasSize(cv);
+            if (!m) return;
+            ctx.setTransform(m.scaleX, 0, 0, m.scaleY, 0, 0);
+            ctx.clearRect(0, 0, m.cssWidth, m.cssHeight);
 
             const hw = ensureHandwritingPageState();
             const allStrokes = [...hwRuntime.pendingStrokes];
@@ -27295,16 +27372,21 @@
                 hwRuntime.flyAnimRafId = null;
             }
 
+            const flyMetricsInit = syncHandwritingOverlayCanvasSize(flyCv);
+            if (!flyMetricsInit) {
+                hwRuntime.flyingWordId = null;
+                renderHandwritingPage();
+                return;
+            }
             const pageRect = pageCv.getBoundingClientRect();
-            const dstX = pageRect.left + placedEntry.x;
-            const dstY = pageRect.top + placedEntry.y;
+            const dstX = (pageRect.left - flyMetricsInit.left) + placedEntry.x;
+            const dstY = (pageRect.top - flyMetricsInit.top) + placedEntry.y;
 
             const srcX = sourceBounds.minX;
             const srcY = sourceBounds.minY;
             const srcScale = sourceBounds.width / Math.max(1, wordItem.normWidth);
             const dstScale = placedEntry.scaleFromRef;
 
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
             const ctx = flyCv.getContext('2d');
             if (!ctx) {
                 hwRuntime.flyingWordId = null;
@@ -27327,8 +27409,9 @@
                 const curY = srcY + (dstY - srcY) * ease;
                 const curScale = srcScale + (dstScale - srcScale) * ease;
 
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                ctx.clearRect(0, 0, flyCv.width / dpr, flyCv.height / dpr);
+                const fm = syncHandwritingOverlayCanvasSize(flyCv) || flyMetricsInit;
+                ctx.setTransform(fm.scaleX, 0, 0, fm.scaleY, 0, 0);
+                ctx.clearRect(0, 0, fm.cssWidth, fm.cssHeight);
 
                 // Subtle trailing highlight box that fades as the word lands
                 const boxAlpha = (1 - ease) * 0.35;
@@ -27350,7 +27433,7 @@
                 } else {
                     hwRuntime.flyAnimRafId = null;
                     hwRuntime.flyingWordId = null;
-                    ctx.clearRect(0, 0, flyCv.width / dpr, flyCv.height / dpr);
+                    ctx.clearRect(0, 0, fm.cssWidth, fm.cssHeight);
                     renderHandwritingPage();
                 }
             };
@@ -27752,16 +27835,25 @@
             const resizeHandle = document.getElementById('hw-resize-handle');
 
             if (captureCv) {
-                const toLocalPoint = (ev) => {
-                    const rect = captureCv.getBoundingClientRect();
+                const toLocalPoint = (ev, rectOverride = null) => {
+                    const rect = rectOverride || captureCv.getBoundingClientRect();
                     return {
                         x: ev.clientX - rect.left,
                         y: ev.clientY - rect.top,
-                        t: ev.timeStamp || performance.now(),
-                        pressure: typeof ev.pressure === 'number' ? ev.pressure : 0.5,
+                        t: typeof ev.timeStamp === 'number' && Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now(),
+                        pressure: typeof ev.pressure === 'number' && Number.isFinite(ev.pressure) ? ev.pressure : 0.5,
                         pointerType: ev.pointerType || 'mouse'
                     };
                 };
+
+                // Prevent touch scroll/bounce shifts on iOS Safari & Android while writing
+                const blockTouchScroll = (e) => {
+                    if (currentTool === 'handwriting-pen') {
+                        e.preventDefault();
+                    }
+                };
+                captureCv.addEventListener('touchstart', blockTouchScroll, { passive: false });
+                captureCv.addEventListener('touchmove', blockTouchScroll, { passive: false });
 
                 captureCv.addEventListener('pointerdown', (e) => {
                     if (currentTool !== 'handwriting-pen') return;
@@ -27769,10 +27861,13 @@
                     e.preventDefault();
                     e.stopPropagation();
 
+                    syncHandwritingOverlayCanvasSize(captureCv);
+                    const rect = captureCv.getBoundingClientRect();
+
                     cancelHandwritingPauseTimer();
                     hwRuntime.isDrawing = true;
                     hwRuntime.activePointerId = e.pointerId;
-                    hwRuntime.activeRawPoints = [toLocalPoint(e)];
+                    hwRuntime.activeRawPoints = [toLocalPoint(e, rect)];
                     try { captureCv.setPointerCapture(e.pointerId); } catch (err) {}
 
                     updateHandwritingLivePill(true, 0);
@@ -27782,13 +27877,14 @@
                 captureCv.addEventListener('pointermove', (e) => {
                     if (!hwRuntime.isDrawing || e.pointerId !== hwRuntime.activePointerId) return;
                     e.preventDefault();
+                    const rect = captureCv.getBoundingClientRect();
+                    const prevPt = hwRuntime.activeRawPoints.length > 0
+                        ? hwRuntime.activeRawPoints[hwRuntime.activeRawPoints.length - 1]
+                        : null;
                     const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : null;
-                    if (coalesced && coalesced.length > 0) {
-                        for (const ce of coalesced) {
-                            hwRuntime.activeRawPoints.push(toLocalPoint(ce));
-                        }
-                    } else {
-                        hwRuntime.activeRawPoints.push(toLocalPoint(e));
+                    const samples = extractSafePointerSamples(e, coalesced, rect, prevPt);
+                    for (const pt of samples) {
+                        hwRuntime.activeRawPoints.push(pt);
                     }
                     renderLiveHandwritingCapture();
                 });
@@ -27797,6 +27893,15 @@
                     if (!hwRuntime.isDrawing || e.pointerId !== hwRuntime.activePointerId) return;
                     e.preventDefault();
                     try { captureCv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+                    if (e.type === 'pointerup' && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+                        const rect = captureCv.getBoundingClientRect();
+                        const endPt = toLocalPoint(e, rect);
+                        const lastPt = hwRuntime.activeRawPoints[hwRuntime.activeRawPoints.length - 1];
+                        if (!lastPt || Math.hypot(endPt.x - lastPt.x, endPt.y - lastPt.y) >= 0.5) {
+                            hwRuntime.activeRawPoints.push(endPt);
+                        }
+                    }
 
                     const hw = ensureHandwritingPageState();
                     const pts = computeCalligraphicStrokePoints(hwRuntime.activeRawPoints, {
@@ -27822,6 +27927,14 @@
 
                 captureCv.addEventListener('pointerup', finishStroke);
                 captureCv.addEventListener('pointercancel', finishStroke);
+
+                if (typeof ResizeObserver !== 'undefined') {
+                    const ro = new ResizeObserver(() => {
+                        syncHandwritingOverlayCanvasSize(captureCv);
+                        renderLiveHandwritingCapture();
+                    });
+                    ro.observe(captureCv);
+                }
             }
 
             // Draggable Writing Page panel (both header when tools open & subtle top paper edge when tools hidden)
@@ -27895,6 +28008,10 @@
             }
 
             window.addEventListener('resize', resizeHandwritingOverlayCanvases);
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', resizeHandwritingOverlayCanvases);
+                window.visualViewport.addEventListener('scroll', resizeHandwritingOverlayCanvases);
+            }
             resizeHandwritingOverlayCanvases();
         }
 
